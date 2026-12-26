@@ -1,5 +1,5 @@
 // One set of rules, used by BOTH the live signal and the backtest.
-export const WINDOW = 99; // closed candles used for every reading
+export const WINDOW = 250; // closed candles used for every reading
 
 export const TF_MS = {
   "1min": 60e3, "5min": 300e3, "15min": 900e3, "30min": 1800e3,
@@ -52,15 +52,28 @@ export function defaultSpread(symbol) {
   return 0.00015;
 }
 
+// True if the whole candle falls while forex is closed:
+// weekend (Fri 22:00 to Sun 21:00 UTC), 25 December or 1 January.
+export function marketClosed(start, end) {
+  const d = new Date(start);
+  const y = d.getUTCFullYear(), m = d.getUTCMonth(), day = d.getUTCDate();
+  const friday = Date.UTC(y, m, day - ((d.getUTCDay() + 2) % 7), 22);
+  if (start >= friday && end <= friday + 47 * 3600e3) return true;
+  const holiday = (m === 11 && day === 25) || (m === 0 && day === 1);
+  return holiday && end <= Date.UTC(y, m, day + 1);
+}
+
 // Twelve Data rows (newest first, UTC) -> closed candles, oldest first.
-export function closedCandles(rows, interval, now = Date.now()) {
+export function closedCandles(rows, interval, now = Date.now(), symbol = "") {
+  const allWeek = /BTC|ETH/i.test(symbol) || interval === "1week";
   return rows.map(r => {
     const iso = r.datetime.length === 10 ? r.datetime + "T00:00:00Z" : r.datetime.replace(" ", "T") + "Z";
     const c = { open: +r.open, high: +r.high, low: +r.low, close: +r.close, start: Date.parse(iso) };
     c.end = c.start + TF_MS[interval];
     return c;
   })
-    .filter(c => [c.open, c.high, c.low, c.close, c.start].every(Number.isFinite) && c.end <= now)
+    .filter(c => [c.open, c.high, c.low, c.close, c.start].every(Number.isFinite) && c.end <= now && (allWeek || !(marketClosed(c.start, c.end) ||
+      (interval === "1day" && new Date(c.start).getUTCDay() === 0))))
     .sort((a, b) => a.start - b.start);
 }
 
