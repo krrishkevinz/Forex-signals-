@@ -165,8 +165,8 @@ header{height:58px;display:flex;align-items:center;justify-content:space-between
 
 <div class="panel">
 <h3>Automatic scanning</h3>
-<label><input type="checkbox" id="autoRefresh" checked> Auto-refresh every 5 minutes</label>
-<p class="note">When enabled, the app automatically checks for a new setup while open on the Signals screen. 5 minutes protects your Twelve Data free API limit.</p>
+<label><input type="checkbox" id="autoRefresh" checked> Auto-refresh every 15 minutes</label>
+<p class="note">When enabled, the app automatically checks for a new setup while open on the Signals screen. Each check uses 4 API credits, so 15 minutes stays within the free 800 a day.</p>
 </div>
 
 </section>
@@ -207,7 +207,8 @@ const choices=[
 'AUD/USD',
 'NZD/USD',
 'EUR/JPY',
-'GBP/JPY'
+'GBP/JPY',
+'BTC/USD'
 ];
 
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({
@@ -333,7 +334,7 @@ $('pairToggle').onclick=()=>{
 pair=choices[(choices.indexOf(pair)+1)%choices.length];
 $('assetName').textContent=pair;
 const [base,quote]=pair.split('/');
-const sym={EUR:'€',USD:'$',GBP:'£',JPY:'¥',CHF:'₣',CAD:'C$',AUD:'A$',NZD:'N$'};
+const sym={EUR:'€',USD:'$',GBP:'£',JPY:'¥',CHF:'₣',CAD:'C$',AUD:'A$',NZD:'N$',BTC:'₿'};
 document.querySelector('.coin.one').textContent=sym[base];
 document.querySelector('.coin.two').textContent=sym[quote];
 $('spread').value='';
@@ -436,7 +437,8 @@ try{
 const data=await requestSignal(pair);
 if(asked!==pair+'|'+selectedTimeframe+'|'+$('style').value)return;
 if(data.noSetup){
-if(!isAuto){
+if(!isAuto||(currentActiveSignal&&currentActiveSignal.startsWith(asked+'|'))){
+currentActiveSignal=null;
 resetSignalUI();
 stopExpiryTimer();
 expiryEndsAt=0;
@@ -508,7 +510,7 @@ autoRefreshTimer=setInterval(()=>{
 if(!scanningAll&&!$('dashboard').classList.contains('hidden')){
 runManualScan(true);
 }
-},300000);
+},900000);
 }
 }
 
