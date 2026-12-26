@@ -15,7 +15,7 @@ async function getCandles(symbol, interval, apiKey, size) {
   if (!response.ok || data.status === "error" || !data.values) {
     throw new Error(data.message || `Data unavailable for ${interval}`);
   }
-  return closedCandles(data.values, interval);
+  return closedCandles(data.values, interval, Date.now(), symbol);
 }
 
 async function load(body, size) {
@@ -41,7 +41,7 @@ app.get("/api/health", (req, res) => res.json({ status: "online" }));
 
 app.post("/api/signal", async (req, res) => {
   try {
-    const { symbol, timeframe, style, series } = await load(req.body, 101);
+    const { symbol, timeframe, style, series } = await load(req.body, 300);
     const stale = Object.keys(series).find(t => isStale(series[t].at(-1), t));
     if (stale) return res.status(422).json({ error: `Market closed or data is old (${stale}).` });
 
